@@ -102,14 +102,17 @@ struct Sound {
 };
 static Sound sound;
 struct Pad {
- int fd=-1,axis[ABS_CNT]={},tick=0; bool automatic=false,quit=false;
+ int fd=-1,axis[ABS_CNT]={},tick=0,retry=0; bool automatic=false,quit=false;
  input_absinfo spec[ABS_CNT]={};
  bool key[KEY_CNT]={};
  int16_t b[16]={},stick[2]={},trig[2]={};
  bool init(){
    automatic=getenv("RIDGE_AUTO");
    if(automatic){puts("scripted player 1");return true;}
-   for(int i=0;i<64;i++){
+   return connectPad();
+ }
+ bool connectPad(){
+   for(int i=0;i<256;i++){
      char dev[80];snprintf(dev,sizeof dev,"/dev/input/event%d",i);
      auto want=getenv("RIDGE_PAD");if(want&&strcmp(want,dev))continue;
      int f=open(dev,O_RDONLY|O_NONBLOCK|O_CLOEXEC);if(f<0)continue;
@@ -120,7 +123,15 @@ struct Pad {
      for(int a=0;a<ABS_CNT;a++)if(ioctl(fd,EVIOCGABS(a),&spec[a])==0)axis[a]=spec[a].value;
      return true;
    }
-   puts("No evdev gamepad with BTN_SOUTH");return false;
+   return false;
+ }
+ void disconnect(){
+   if(fd>=0)close(fd);
+   fd=-1;
+   memset(key,0,sizeof key);memset(spec,0,sizeof spec);memset(axis,0,sizeof axis);
+   memset(b,0,sizeof b);memset(stick,0,sizeof stick);memset(trig,0,sizeof trig);
+   retry=0;
+   puts("Controller disconnected. Reconnect within 30 seconds.");
  }
  int norm(int a,bool trigger){
    auto& s=spec[a]; if(s.maximum<=s.minimum)return 0;
@@ -139,12 +150,18 @@ struct Pad {
      stick[0]=t<660?0:(getenv("WEAVE")&&(t-660)/390%2? -28500:28500);
      return;
    }
+   if(fd<0){
+     if(++retry>=1800){quit=true;return;}
+     if(retry%30||!connectPad())return;
+     retry=0;
+   }
    input_event e;
-   while(read(fd,&e,sizeof e)==sizeof e){
+   ssize_t got;
+   while((got=read(fd,&e,sizeof e))==sizeof e){
      if(e.type==EV_KEY&&e.code<KEY_CNT)key[e.code]=e.value;
      if(e.type==EV_ABS&&e.code<ABS_CNT)axis[e.code]=e.value;
    }
-   if(errno!=EAGAIN&&errno!=EINTR){quit=true;return;}
+   if(got>=0||(errno!=EAGAIN&&errno!=EINTR)){disconnect();return;}
    static const int map[]={BTN_SOUTH,BTN_WEST,BTN_SELECT,BTN_START,BTN_DPAD_UP,BTN_DPAD_DOWN,BTN_DPAD_LEFT,BTN_DPAD_RIGHT,BTN_EAST,BTN_NORTH,BTN_TL,BTN_TR,BTN_TL2,BTN_TR2,BTN_THUMBL,BTN_THUMBR};
    for(int i=0;i<16;i++)b[i]=key[map[i]];
    b[4]|=axis[ABS_HAT0Y]<0;b[5]|=axis[ABS_HAT0Y]>0;b[6]|=axis[ABS_HAT0X]<0;b[7]|=axis[ABS_HAT0X]>0;

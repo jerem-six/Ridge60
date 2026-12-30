@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Ridge60 local console. No daemon or global configuration."""
+import argparse
+import curses
+import fcntl
+import os
+import re
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parent
+EVENT = struct.Struct('@llHHi')
+GAMEPAD = 304
+ACTIONS = {304: 'play', 305: 'quit', 315: 'play', 544: 'up',
+           545: 'down', 546: 'left', 547: 'right'}
+KEYS = {curses.KEY_UP: 'up', curses.KEY_DOWN: 'down',
+        curses.KEY_LEFT: 'left', curses.KEY_RIGHT: 'right',
+        10: 'play', 13: 'play', ord('q'): 'quit', 27: 'quit'}
+
+def games(root=ROOT):
+    paths = [root / 'ridgeline.elf']
+    paths.extend(sorted((root / 'games').glob('*')))
+    return list(dict.fromkeys(p.resolve() for p in paths if p.is_file()
+                              and p.suffix.lower() in {'.elf', '.chd', '.gdi', '.cdi', '.cue'}))
+
+def bluetooth(paths):
+    choices = {}
+    for path in paths.splitlines():
+        match = re.search(r'/dev_([0-9A-Fa-f]{2}(?:_[0-9A-Fa-f]{2}){5})/a2dpsrc/sink$',path)
+        if match:
+            address = match[1].replace('_',':')
+            label = 'Bluetooth '+str(len(choices)+1)+' ('+address[-5:]+')'
+            choices[label] = 'bluealsa:DEV='+address+',PROFILE=a2dp'
+    return choices
+
+def audio():
+    options = {}
+    for card in sorted(Path('/proc/asound').glob('card[0-9]*/id')):
+        name = card.read_text().strip()
+        label = 'HDMI' if 'hdmi' in name.lower() else name
+        if name == 'Codec':
+            label = 'Analog'
+        if (card.parent / 'pcm0p').exists():
+            options[label] = 'plughw:CARD=' + name + ',DEV=0'
+    try:
+        paths = subprocess.check_output(['bluealsa-cli','list-pcms'],text=True,
+                                        timeout=2,stderr=subprocess.DEVNULL)
+        options.update(bluetooth(paths))
+    except (OSError,subprocess.SubprocessError):
+        pass
+    if os.environ.get('RIDGE_PCM'):
+        options['Custom'] = os.environ['RIDGE_PCM']
+    return options
+
+def controller():
+    # Read the evdev key capability bitmap before accepting any events.
+    devices = sorted(Path('/dev/input').glob('event[0-9]*'), key=lambda p:int(p.name[5:]))
+    for device in devices:
+        if os.getenv('RIDGE_PAD', str(device)) != str(device):
+            continue
+        try:
+            fd = os.open(device, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError:
+            continue
+        try:
+            keys = bytearray(96)
+            fcntl.ioctl(fd, 0x80604521, keys, True)
+            if keys[GAMEPAD // 8] & (1 << (GAMEPAD % 8)):
+                return fd
+        except OSError:
+            pass
+        os.close(fd)
+    return None
+
+def action(kind, code, value):
+    if kind == 1 and value == 1:
+        return ACTIONS.get(code)
+    if kind == 3 and value and code in (16, 17):
+        return (('left','right'),('up','down'))[code-16][int(value>0)]
+
+def events(fd):
+    try:
+        data = os.read(fd, EVENT.size * 64)
+    except BlockingIOError:
+        return []
+    if not data:
+        raise OSError('pad removed')
+    return [action(k,c,v) for _,_,k,c,v in EVENT.iter_unpack(data)]
+
+def menu(screen, library, routes, initial, cursor, message):
+    screen.timeout(60)
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
+    pad, retry, idx = None, 0, routes.index(initial)
+    try:
+        while True:
+            if pad is None and time.monotonic() >= retry:
+                pad = controller()
+                retry = time.monotonic()+1
+            h,w = screen.getmaxyx()
+            screen.erase()
+            def line(y, text, attr=0):
+                if y < h-1 and w>1:
+                    screen.addnstr(y, 0, ''.join(c if c.isprintable() else '?' for c in text), w-1, attr)
+            line(0,'RIDGE60    /    H618     640 x 480',curses.A_BOLD)
+            line(2,'Audio   < '+routes[idx]+' >')
+            line(3,'Pad     '+('Connected' if pad is not None else 'Waiting for a USB gamepad'))
+            size=max(1,h-10)
+            first=cursor//size*size
+            for i,path in enumerate(library[first:first+size], first):
+                line(5+i-first,(' > ' if i==cursor else '   ')+path.name,
+                     curses.A_REVERSE if i==cursor else 0)
+            line(h-4,message)
+            line(h-3,'D-pad: game / audio    A: play    B: quit')
+            line(h-2,'Arrows / Enter / Q     In game: Start + Select exits')
+            screen.refresh()
+            actions=[KEYS.get(screen.getch())]
+            if pad is not None:
+                try:
+                    actions.extend(events(pad))
+                except OSError:
+                    os.close(pad)
+                    pad=None
+            for a in actions:
+                if a=='quit':
+                    return None
+                if a in ('up','down'):
+                    cursor=(cursor+(1 if a=='down' else -1))%len(library)
+                if a in ('left','right'):
+                    idx=(idx+(1 if a=='right' else -1))%len(routes)
+                if a=='play':
+                    if pad is not None:
+                        return cursor,routes[idx]
+                    message='Connect a gamepad to play.'
+    finally:
+        if pad is not None:
+            os.close(pad)
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--check',action='store_true')
+    parser.add_argument('--audio',help='Select a listed ALSA output')
+    args=parser.parse_args()
+    library,outputs=games(),audio()
+    if not outputs:
+        sys.exit('No audio output. Set RIDGE_PCM to a working ALSA PCM.')
+    selected=args.audio or next((k for k in ('Custom','HDMI','Analog') if k in outputs),next(iter(outputs)))
+    if selected not in outputs:
+        parser.error('Choose from '+', '.join(outputs))
+    env=dict(os.environ,RIDGE_PCM=outputs[selected])
+    if args.check:
+        pad=controller()
+        print('Audio:',', '.join(outputs),'| Games:',len(library),'| Controller:', 'ready' if pad is not None else 'absent',flush=True)
+        if pad is not None:
+            os.close(pad)
+        return subprocess.call([ROOT/'ridge-boost','check'],env=env)
+    if not library:
+        sys.exit('Put trusted game files in '+str(ROOT/'games'))
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        sys.exit('Run on a local terminal or use ssh -t.')
+    cursor,message=0,''
+    while True:
+        choice=curses.wrapper(menu,library,list(outputs),selected,cursor,message)
+        if choice is None:
+            return 0
+        cursor,selected=choice
+        env.update(RIDGE_GAME=str(library[cursor]),RIDGE_PCM=outputs[selected])
+        status=subprocess.call([ROOT/'ridge-boost','pad'],env=env)
+        message='Game closed.' if not status else 'Runner stopped with code '+str(status)+'. Check terminal output.'
+
+if __name__=='__main__':
+    sys.exit(main())

@@ -1,4 +1,27 @@
-# Ridge60 • KICKPI K2B V2 trail test
+# Ridge60 • H618 console preview
+
+Development branch for 0.4.0. For the published benchmark use [v0.3.0](https://github.com/jerem-six/Ridge60/releases/tag/v0.3.0).
+
+## Play with a USB controller
+
+On ARM64 Linux with the build prerequisites below, pass either a verified native Ridge60 build directory or the pinned Flycast checkout to the installer. Use a new output directory. The installer reuses an existing verified core or builds the patched core from source. It leaves the original installation in place.
+
+    ./install-console.sh /path/to/native-build "$HOME/Ridge60-console"
+    cd "$HOME/Ridge60-console"
+    ./ridge-console --check
+    ./ridge-console
+
+Use a local terminal with a free HDMI console. Over SSH allocate a terminal with `ssh -t`. The menu appears in that terminal and the game appears on HDMI. The installer links the verified Ridgeline ELF if present. Keep that source directory available. Put other trusted games in `games/`. The menu lists ELF, CHD, GDI, CDI and CUE files. Keep companion tracks together. Only Ridgeline has been tested. The renderer is game-specific and other titles may fail or display incorrectly.
+
+Use the D-pad to select a game vertically and audio horizontally. A launches and B closes the menu. Arrow keys, Enter and Q work in the menu. Gameplay requires a Linux evdev controller with BTN_SOUTH. Start + Select exits. Disconnecting clears held inputs and allows about 30 seconds to reconnect while the game continues. Each session starts fresh and closes after 216,000 ticks at most. Persistent saves are not implemented.
+
+HDMI is the default when available. For line out use `./ridge-console --audio Analog` with powered speakers. Connected BlueALSA A2DP playback devices appear when the menu starts. Pair and connect separately before launching. Set RIDGE_PCM to use another configured ALSA output. The installer does not change system audio defaults or install Bluetooth firmware.
+
+### Validation scope
+
+KICKPI K2B V2 on Debian 13 passed the installer reuse path, library discovery, synthetic gamepad navigation, reconnect and exit tests. The new runner completed a scripted three-truck HDMI drive at 100.0624% with 3,600 consecutive flips. This short test used a tight steering loop. Physical USB input, speaker playback, Bluetooth streaming, additional games, the fresh console build path and the Zero 2W remain unverified. Run `python3 -B test-console.py` on Linux for the fixture tests. The optional test-pad.cpp emits virtual controller events and is for an isolated test console only.
+
+## KICKPI K2B V2 trail test
 
 Version 0.3.0 extends [v0.2.0-experimental](https://github.com/jerem-six/Ridge60/releases/tag/v0.2.0-experimental). Includes the measured runner source, the native build wrapper and the trail launcher. No game or binary included.
 

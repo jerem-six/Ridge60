@@ -109,7 +109,10 @@ int main(int argc,char**argv){
  API(retro_set_environment);API(retro_set_video_refresh);API(retro_set_audio_sample);API(retro_set_audio_sample_batch);API(retro_set_input_poll);API(retro_set_input_state);
  retro_set_environment(env);retro_set_video_refresh(video);retro_set_audio_sample([](int16_t l,int16_t r){int16_t pair[]={l,r};sound.push(pair,1);});
  retro_set_audio_sample_batch([](const int16_t*d,size_t n){return sound.push(d,n);});retro_set_input_poll([](){});retro_set_input_state([](unsigned p,unsigned d,unsigned i,unsigned id)->int16_t{return pad.state(p,d,i,id);});
- retro_init();char file[4096];if(!realpath("../ridgeline.elf",file))return 9;retro_game_info info{file,nullptr,0,nullptr};
+ retro_init();char file[4096];
+ const char* game=pad.automatic?nullptr:getenv("RIDGE_GAME");
+ if(!realpath(game?game:"../ridgeline.elf",file)){perror("game");return 9;}
+ retro_game_info info{file,nullptr,0,nullptr};
  if(!retro_load_game(&info)||!hw.context_reset)return 9;
  API(retro_set_controller_port_device);
  retro_set_controller_port_device(0,RETRO_DEVICE_JOYPAD);

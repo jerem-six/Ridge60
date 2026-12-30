@@ -10,7 +10,15 @@ if [ -f mesa.json ] && [ -d lib ]; then
  export LD_LIBRARY_PATH="$root/lib" LIBGL_DRIVERS_PATH="$root/dri" __EGL_VENDOR_LIBRARY_FILENAMES="$root/mesa.json"
  if [ -d gbm ]; then export GBM_BACKENDS_PATH="$root/gbm"; fi
 fi
-[ -f ridgeline.elf ] && [ -x bin/ridge-boost ] && [ -f boost.so ] || fail "Need ridgeline.elf, bin/ridge-boost and boost.so"
+[ -x bin/ridge-boost ] && [ -f boost.so ] || fail "Missing runner or Flycast core"
+if [ "$mode" = pad ]; then
+ RIDGE_GAME=$(realpath -e "${RIDGE_GAME:-ridgeline.elf}") || fail "Missing game"
+ [ -f "$RIDGE_GAME" ] && [ -r "$RIDGE_GAME" ] || fail "Cannot read game"
+ export RIDGE_GAME
+elif [ "$mode" != check ]; then
+ unset RIDGE_GAME
+ echo '941c3e43ce3c3e9e2bd4187850a446017a078e63783642375bbb7cb5267f8f26  ridgeline.elf' | sha256sum -c - || fail "Rivals, solo and weave require the benchmark ELF"
+fi
 if [ -f boost.sha256 ]; then sha256sum --quiet -c boost.sha256 || fail "Boost files failed verification"; fi
 RIDGE_GPU=
 for card in /sys/class/drm/card[0-9]*; do
