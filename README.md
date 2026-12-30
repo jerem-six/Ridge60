@@ -1,65 +1,39 @@
-# Ridge60
+# Ridge60 • KICKPI K2B V2 trail test
 
-An experimental Flycast patch and Linux launcher for the Allwinner H618 and Mali-G31. The first workload is **Ridgeline**, a Dreamcast homebrew driving game. The goal is to measure what the hardware can deliver at native 640×480 over HDMI with stereo audio.
+Version 0.3.0 extends [v0.2.0-experimental](https://github.com/jerem-six/Ridge60/releases/tag/v0.2.0-experimental). Includes the measured runner source, the native build wrapper and the trail launcher. No game or binary included.
 
-## What ran on the Orange Pi Zero 2W
+## 30-minute cross-build benchmark
 
-4 GB board, two passive heatsinks, Panfrost on Mesa 25.0.7, direct DRM/KMS output at 60 Hz and ALSA stereo at 44.1 kHz. Each row covers 3,600 emulated ticks, roughly one minute of scripted driving.
+On an H618 K2B V2 running Linux 6.18.64-current-sunxi64 and Mesa 25.0.7, Ridgeline with three CPU trucks averaged **100.0005% guest speed** over 108,000 ticks in 1,801.63 seconds. Native 640×480 HDMI delivered 107,980 flips, with 20 duplicate callbacks and 116 single-refresh gaps. Peak sensor reading was 70.2 °C. The slowest approximate minute was 99.82%. Analog ALSA stereo at 44.1 kHz recorded zero xruns and 1,649 inserted silent frames (37 ms). Audible output remains unconfirmed.
 
-| Drive | Guest speed | HDMI flips | Duplicate callbacks | Missed refreshes | Peak |
-|---|---:|---:|---:|---:|---:|
-| [Solo](results/solo.txt) | 100.12% | 3,598 | 2 | 0 | 79.7 °C |
-| [Three CPU trucks](results/rivals.txt) | 100.06% | 3,600 | 0 | 0 | 80.6 °C |
-| [Three CPU trucks, repeat](results/rivals-repeat.txt) | 99.98% | 3,599 | 1 | 4 | 80.8 °C |
-| [Three CPU trucks, deeper queue](results/rivals-buffered.txt) | 100.04% | 3,600 | 0 | 1 | 80.6 °C |
+The driver reads game-specific positions through libretro, falls back to camera estimates and sends ordinary controller inputs. It traversed Sand Flats Road, Rim Road, Summit Trail and Bighorn Canyon. It spent much of the run retrying the lower climb, including reversing and recovery. Route endpoints are driver proximity checks. Position estimates can jump, so do not infer actual mileage or a verified game completion. Performance can vary. See [BASE.md](BASE.md) for rendering compromises and the original Zero 2W tests.
 
-**The repeat missed four refreshes.** We reached full speed in short runs. Longer sessions, other tracks, other games, KICKPI K2B V2, physical controllers and sound at the speakers still need independent testing. These results don't establish a speedup over stock Flycast.
+## Native validation on Kicktrap
 
-### How to read the numbers
+The KICKPI K2B V2 built the core and both runners from this kit on Debian 13 ARM64 with GCC 14, CMake 3.31.6 and three parallel jobs. The native smoke test used the packaged trail launcher with a temporary 3,600-tick limit. Its final 30-minute scoring command was replaced with a log summary. The unmodified scorer independently reproduced all 30 saved CSV rows byte for byte on this board. The full 108,000-tick recording above came from a cross-build. The native binary has not completed a fresh 30-minute validation.
 
-The input script selects the race, varies throttle and holds a tight turn. The runner excludes 480 warm-up ticks and 660 setup ticks. It waits for queued video to finish before stopping the clock. Guest speed is ticks divided by elapsed seconds and the game's 59.9453 Hz target. Values just over 100% are possible on a 60 Hz screen. Missed refreshes count extra display periods between flips. A duplicate guest callback produces no new flip.
+For Debian 13, start with the following packages and follow the pinned checkout steps in [BASE.md](BASE.md). The validation board already had some build tools. We staged the Debian curl development headers separately and linked the installed libcurl.so.4 to avoid upgrading system libraries. A standard development install supplies both.
 
-All four measured drives recorded zero ALSA underruns, errors, inserted silence or stretching. Setup and manual play use adaptive audio. Some queued setup samples carry over into the timed drive. The linked files contain selected runner output. The builds used for these measurements were cross-compiled.
+    sudo apt-get install build-essential git patch cmake pkg-config python3 zlib1g-dev libcurl4-openssl-dev libdrm-dev libegl-dev libgles-dev libgbm-dev
 
-## Build on ARM64 Linux
+The runner uses libretro to read Ridgeline-specific coordinates and drives the truck with emulated controller input. The fallback entries in the log indicate a switch to camera-based position estimates when the vehicle transform is unavailable. Backtracking, hard turns and recoveries vary between runs. No controller is needed for the automated test.
 
-Use a clean recursive [Flycast](https://github.com/flyinghead/flycast) checkout at the revision below. Install its libretro build dependencies plus Git, GNU patch, CMake, a C++17 compiler, EGL, GLES, GBM and libdrm development headers and the ALSA runtime. On Debian the graphics development packages include `libegl-dev libgles-dev libgbm-dev libdrm-dev`. Allow space for a second source tree. The native recipe still needs an end-to-end ARM64 build test.
+[Native smoke test](evidence/native60/trailrun2.log) on Sand Flats Road and Rim Road with three CPU trucks measured 100.0625% guest speed at native 640×480, 3,600 flips in 3,600 refresh periods, no duplicate callbacks and 70.046 °C peak. The timed analog audio counters recorded zero underruns, errors, inserted silence or stretching. This checks the ALSA path. Speaker output was not confirmed. The previous 1920×1080 mode was restored.
 
-Run from this repository with two unused sibling paths.
+## Check the evidence on any machine with Python 3
 
-```sh
-sha256sum -c SOURCE.sha256
-git clone https://github.com/flyinghead/flycast.git ../flycast-ridge60
-git -C ../flycast-ridge60 checkout --detach fca27f0acddac84e997ecf4bfb2e6e12a8df8ecc
-git -C ../flycast-ridge60 submodule update --init --recursive
-./build-boost.sh ../flycast-ridge60 ../ridge60-run
-cd ../ridge60-run
-```
+    sha256sum -c SOURCE.sha256
+    python3 score-trail30.py evidence
 
-Supply your own trusted Ridgeline executable as `ridgeline.elf` in the run directory. The tested ELF has SHA-256 `941c3e43ce3c3e9e2bd4187850a446017a078e63783642375bbb7cb5267f8f26`. This source release includes no game, BIOS, emulator binary or board image.
+The scorer regenerates evidence/minutes.csv from the run log, runner intervals and DRM flip sequence. The local output path was removed from the log. Minute intervals are rounded down to microseconds and include queue effects. Use the high-resolution final wall clock for the full average.
 
-## Run
+## Run on the K2B
 
-Use an active HDMI console with no desktop compositor holding DRM master. Run as a regular user with permission to access the display, GPU, audio and, for manual play, the gamepad. Start with low monitor volume. Keep the board cooled. An earlier experiment exceeded 86 °C. The runner checks for 83 °C during gameplay. This depends on readable thermal sensors.
+Follow the ARM64 prerequisites and pinned recursive Flycast checkout in BASE.md. From this directory use the commands below instead of the base build command. Use a new output directory. Supply the exact Ridgeline ELF identified in BASE.md. The launcher checks its hash before reading game-specific data.
 
-```sh
-./ridge-boost check
-./ridge-boost solo
-./ridge-boost rivals
-```
+    ./build-trail.sh ../flycast-ridge60 ../trail-run
+    cd ../trail-run
+    cp /path/to/your/ridgeline.elf ./ridgeline.elf
+    ./trail30
 
-The check verifies file hashes and looks for Panfrost, the display mode and an HDMI PCM. A drive opens the devices. If detection fails, inspect `aplay -l` and set `RIDGE_PCM` to your HDMI PCM. Each drive creates a new `boost-*` directory with flip sequences, timing data and raw captures. Normal exit restores the previous display mode. For experimental evdev play use `./ridge-boost pad` and press Start + Select to exit.
-
-## What changed
-
-- **Rendering** moves fog work to vertices, batches compatible alpha-tested draws and reduces distant geometry. Per-strip sorting, edges, fog and terrain can differ from stock.
-- **Emulation** shortens ARM64 memory access sequences, uses NEON vector math and specializes common AICA mixer paths. Floating-point rounding can affect gameplay. The launcher assigns the emulation thread to CPU 3 and other workers to CPUs 0–2.
-- **Presentation** separates HDMI flips from rendering. The default has eight buffers and a two-fence GPU limit. For the optional experiment, apply `patch -p1 < buffered.patch` in a separate copy of this kit after verifying its checksum, build into a fresh directory and run `RING=12 ./ridge-boost rivals`. Four more buffers can add up to 67 ms of latency. The larger audio FIFO also changes queueing.
-
-Use a separate installation for other games. The build patches a copy and leaves the upstream checkout intact. No boot, voltage or clock changes are required by the scripts.
-
-## Reproducing a result
-
-Include board and memory size, cooling, kernel, Mesa version, HDMI mode, game hash, run mode and the final PCM, HDMI, temperature and tick counters in a GitHub issue. Include repeats and slow runs. Review logs for private paths before sharing.
-
-Ridge60 is an independent experiment built on Flycast and the libretro API. See [LICENSE](LICENSE) for the GNU GPL v2 text and [libretro.h](libretro.h) for the header's separate permission notice. Upstream authors retain their copyrights.
+Use a free HDMI console, Panfrost, the ALSA Codec device and readable thermal sensors. Provide cooling. The runner stops at 83 °C during gameplay. Start with low amplifier volume. Run logs and captures go into a fresh trail-* directory. No changes to system audio defaults are needed.

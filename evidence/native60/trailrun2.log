@@ -1,0 +1,184 @@
+Ridge60 Boost rivals
+scripted player 1
+GPU Mali-G31 (Panfrost) OpenGL ES 3.1 Mesa 25.0.7-2+deb13u1
+Memory slots 2
+warm 300 rendered 129 dup 171 samples 0 rate 59.94530 vb 1 temp 67940
+removed 9132 lod 45
+cutout joins 0
+merged 1/490
+vertices 3209/12534 indices 5609/21058
+snap 480 e7ca8b4f nonblack 307200 glerr 0
+HDMI 49 640x480 clock 25200 totals 800 x 525 restore 1920x1080
+Native 640x480 | GPU fence limit 2 | separate HDMI queue
+Flycast-emu CPU3
+PCM plughw:CARD=Codec,DEV=0 stereo S16_LE 44100
+progress -600 rendered 60 samples 44478 temp 67697
+PCM sent 40572 peak 23517 xruns 0 errors 0 pending 4162 silence 0 stretch 697
+removed 5840 lod 34
+cutout joins 115
+merged 7/995
+vertices 7941/14097 indices 10701/31044
+progress -300 rendered 297 samples 255623 temp 65996
+PCM sent 253134 peak 23517 xruns 0 errors 0 pending 4642 silence 0 stretch 2594
+removed 8634 lod 69
+cutout joins 104
+merged 9/1235
+vertices 6248/15548 indices 9295/34372
+PCM sent 477162 peak 23517 xruns 0 errors 0 pending 1185 silence 0 stretch 3928
+Original PCM during timed drive | carry 1185
+road 1 0 0 xyz -3.04 6.37 -272.90 yaw -0.01 err 0.29 speed 0.00 dist 0.0 off 11.3 back 0 recover 0
+road 61 0 0 xyz 2.97 6.27 -277.00 yaw 0.00 err -0.20 speed 0.00 dist 0.0 off 15.3 back 0 recover 0
+fallback 0.00 0.00 0.00 -0.00
+road 121 0 0 xyz -0.31 7.61 -265.37 yaw 0.51 err -0.39 speed 4.63 dist 2.2 off 3.4 back 0 recover 0
+road 181 0 1 xyz 0.08 7.74 -258.63 yaw 0.06 err 0.09 speed 7.16 dist 9.0 off 0.8 back 0 recover 0
+fallback 0.00 0.00 0.00 -0.00
+road 241 0 3 xyz 0.63 8.22 -249.60 yaw 0.00 err 0.20 speed 9.58 dist 18.0 off 1.0 back 0 recover 0
+removed 9274 lod 60
+cutout joins 65
+merged 11/1208
+vertices 5473/15564 indices 8171/32210
+progress 300 rendered 300 samples 220708 temp 68831
+PCM sent 216972 peak 32767 xruns 0 errors 0 pending 4921 silence 0 stretch 0
+road 301 0 6 xyz 2.27 8.64 -240.05 yaw 0.20 err -0.03 speed 9.70 dist 27.7 off 2.0 back 0 recover 0
+fallback 0.00 0.00 0.00 -0.00
+road 361 0 8 xyz 4.34 8.98 -230.51 yaw 0.22 err -0.08 speed 7.86 dist 37.5 off 0.3 back 0 recover 0
+road 421 0 11 xyz 6.41 8.45 -220.44 yaw 0.17 err -0.09 speed 9.80 dist 47.7 off 2.1 back 0 recover 0
+fallback 0.00 0.00 0.00 0.00
+road 481 0 13 xyz 7.51 9.40 -212.07 yaw 0.13 err -0.09 speed 8.36 dist 56.2 off 1.6 back 0 recover 0
+reached 0 tick 521 distance 62.1
+road 541 1 0 xyz 8.45 9.63 -202.25 yaw 0.08 err 1.29 speed 9.80 dist 66.1 off 4.3 back 0 recover 0
+removed 7783 lod 59
+cutout joins 49
+merged 3/1055
+vertices 5733/13986 indices 8390/30602
+progress 600 rendered 600 samples 441416 temp 69641
+PCM sent 437472 peak 32767 xruns 0 errors 0 pending 5129 silence 0 stretch 0
+road 601 1 0 xyz 10.28 8.96 -196.22 yaw 0.87 err 1.08 speed 4.29 dist 72.7 off 2.9 back 0 recover 0
+road 661 1 1 xyz 12.94 9.74 -196.39 yaw 1.20 err 0.74 speed 9.53 dist 80.7 off 2.5 back 0 recover 0
+road 721 1 1 xyz 13.22 8.96 -196.16 yaw 1.65 err 0.32 speed 2.96 dist 82.8 off 2.9 back 0 recover 0
+road 781 1 2 xyz 16.73 8.95 -197.15 yaw 1.86 err 0.07 speed 4.45 dist 86.5 off 2.3 back 0 recover 0
+road 841 1 4 xyz 22.10 8.91 -198.82 yaw 1.84 err 0.04 speed 8.09 dist 93.9 off 2.5 back 0 recover 0
+removed 5453 lod 36
+cutout joins 81
+merged 2/1197
+vertices 5450/11693 indices 7757/24397
+progress 900 rendered 900 samples 662101 temp 68588
+PCM sent 657972 peak 32767 xruns 0 errors 0 pending 5314 silence 0 stretch 0
+road 901 1 5 xyz 26.72 8.87 -200.22 yaw 1.88 err -0.10 speed 11.02 dist 100.7 off 1.5 back 0 recover 0
+road 961 1 6 xyz 30.09 9.24 -201.97 yaw 1.85 err -0.16 speed 13.78 dist 108.5 off 1.6 back 0 recover 0
+road 1021 1 7 xyz 36.28 8.79 -202.71 yaw 1.76 err -0.08 speed 13.49 dist 118.1 off 0.7 back 0 recover 0
+road 1081 1 8 xyz 40.54 8.76 -203.45 yaw 1.74 err -0.09 speed 5.07 dist 124.2 off 1.0 back 0 recover 0
+road 1141 1 10 xyz 46.31 9.15 -203.61 yaw 1.71 err -0.02 speed 8.00 dist 131.3 off 1.3 back 0 recover 0
+removed 6009 lod 36
+cutout joins 84
+merged 2/1128
+vertices 5260/11995 indices 7578/24094
+progress 1200 rendered 1200 samples 882833 temp 68345
+PCM sent 878472 peak 32767 xruns 0 errors 0 pending 5546 silence 0 stretch 0
+fallback -0.00 0.00 -0.00 0.00
+road 1201 1 12 xyz 55.01 9.48 -205.39 yaw 1.68 err -0.08 speed 11.06 dist 144.4 off 0.8 back 0 recover 0
+road 1261 1 13 xyz 59.59 9.10 -206.56 yaw 1.65 err -0.11 speed 13.13 dist 155.6 off 1.5 back 0 recover 0
+fallback -0.00 0.00 -0.00 0.00
+road 1321 1 14 xyz 63.92 9.46 -206.19 yaw 1.66 err -0.07 speed 4.27 dist 164.8 off 0.8 back 0 recover 0
+road 1381 1 15 xyz 67.23 9.46 -206.45 yaw 1.65 err -0.08 speed 4.48 dist 170.3 off 0.7 back 0 recover 0
+road 1441 1 16 xyz 72.54 9.10 -207.55 yaw -1.51 err 2.99 speed 10.03 dist 177.4 off 1.8 back 0 recover 0
+removed 5753 lod 39
+cutout joins 95
+merged 1/936
+vertices 5519/11588 indices 8018/24060
+progress 1500 rendered 1500 samples 1103541 temp 67778
+PCM sent 1098972 peak 32767 xruns 0 errors 0 pending 5754 silence 0 stretch 0
+road 1501 1 18 xyz 79.12 9.48 -207.06 yaw 1.59 err -0.05 speed 6.78 dist 190.2 off 0.6 back 0 recover 0
+road 1561 1 19 xyz 83.18 9.13 -207.79 yaw 1.53 err -0.07 speed 6.46 dist 195.4 off 1.2 back 0 recover 0
+road 1621 1 21 xyz 92.25 9.12 -206.70 yaw 1.52 err -0.01 speed 11.68 dist 209.6 off 0.9 back 0 recover 0
+fallback 1.00 -nan -490.23 0.00
+road 1681 1 22 xyz 95.83 9.49 -206.50 yaw 1.52 err -0.00 speed 5.25 dist 215.2 off 0.4 back 0 recover 0
+road 1741 1 24 xyz 103.60 9.50 -206.08 yaw 1.52 err -0.04 speed 8.58 dist 223.0 off 0.2 back 0 recover 0
+removed 5222 lod 36
+cutout joins 86
+merged 2/1021
+vertices 5646/11218 indices 8203/23903
+progress 1800 rendered 1800 samples 1324250 temp 66887
+PCM sent 1319472 peak 32767 xruns 0 errors 0 pending 5963 silence 0 stretch 0
+fallback 0.00 229.42 -0.00 -0.00
+road 1801 1 26 xyz 112.47 9.56 -205.47 yaw 1.49 err -0.06 speed 14.79 dist 238.8 off 1.1 back 0 recover 0
+road 1861 1 28 xyz 118.48 9.60 -204.65 yaw 1.40 err 0.01 speed 6.26 dist 244.9 off 0.8 back 0 recover 0
+road 1921 1 30 xyz 126.14 9.28 -203.39 yaw 1.41 err 0.01 speed 7.35 dist 252.7 off 1.2 back 0 recover 0
+road 1981 1 32 xyz 135.62 9.66 -201.84 yaw 1.41 err -0.01 speed 13.75 dist 267.4 off 0.5 back 0 recover 0
+fallback -0.00 0.00 -0.00 0.00
+road 2041 1 34 xyz 142.36 9.62 -200.62 yaw 1.38 err 0.00 speed 7.08 dist 274.3 off 0.6 back 0 recover 0
+removed 4859 lod 31
+cutout joins 68
+merged 2/954
+vertices 5257/10392 indices 7567/22325
+progress 2100 rendered 2100 samples 1544958 temp 67049
+PCM sent 1539972 peak 32767 xruns 0 errors 0 pending 6171 silence 0 stretch 0
+road 2101 1 36 xyz 151.13 9.71 -199.00 yaw 1.39 err -0.05 speed 13.68 dist 285.9 off 0.3 back 0 recover 0
+fallback -0.00 0.00 -0.00 0.00
+road 2161 1 38 xyz 158.21 10.09 -197.73 yaw 1.40 err -0.10 speed 9.19 dist 298.7 off 0.6 back 0 recover 0
+road 2221 1 39 xyz 163.17 10.39 -196.68 yaw 1.38 err -0.08 speed 5.63 dist 303.7 off 0.6 back 0 recover 0
+road 2281 1 41 xyz 171.16 10.11 -195.03 yaw 1.37 err -0.04 speed 10.43 dist 311.9 off 1.1 back 0 recover 0
+road 2341 1 43 xyz 177.20 11.24 -193.82 yaw 1.37 err 0.01 speed 8.41 dist 322.6 off 1.4 back 0 recover 0
+removed 4944 lod 41
+cutout joins 16
+merged 4/1050
+vertices 5483/10674 indices 7881/23234
+progress 2400 rendered 2400 samples 1765667 temp 67292
+PCM sent 1760472 peak 32767 xruns 0 errors 0 pending 6380 silence 0 stretch 0
+fallback 180.71 -192.38 0.26 0.03
+road 2401 1 44 xyz 182.05 11.75 -192.86 yaw 1.38 err 0.05 speed 11.12 dist 331.9 off 0.6 back 0 recover 0
+road 2461 1 45 xyz 186.57 11.99 -192.70 yaw 1.38 err 0.04 speed 12.47 dist 342.4 off 1.0 back 0 recover 0
+road 2521 1 45 xyz 185.92 11.48 -192.10 yaw 1.38 err 0.07 speed 3.16 dist 352.6 off 0.3 back 0 recover 0
+road 2581 1 45 xyz 187.67 12.46 -191.70 yaw 1.37 err 0.12 speed 2.02 dist 354.4 off 1.6 back 0 recover 0
+road 2641 1 46 xyz 189.09 12.30 -190.75 yaw -1.74 err -2.98 speed 8.56 dist 363.2 off 1.2 back 0 recover 0
+removed 4674 lod 39
+cutout joins 16
+merged 5/990
+vertices 5559/10395 indices 7941/23167
+progress 2700 rendered 2700 samples 1986375 temp 67130
+PCM sent 1980972 peak 32767 xruns 0 errors 0 pending 6588 silence 0 stretch 0
+road 2701 1 47 xyz 193.17 13.14 -190.90 yaw 1.42 err 0.11 speed 3.03 dist 369.6 off 0.9 back 0 recover 0
+road 2761 1 47 xyz 195.69 13.13 -190.59 yaw 1.46 err 0.09 speed 4.98 dist 373.6 off 1.8 back 0 recover 0
+road 2821 1 49 xyz 201.14 14.14 -190.05 yaw 1.47 err 0.07 speed 14.89 dist 389.4 off 1.0 back 0 recover 0
+fallback -0.00 0.00 -0.00 0.00
+road 2881 1 49 xyz 202.87 14.36 -189.85 yaw 1.48 err 0.08 speed 3.84 dist 393.3 off 1.2 back 0 recover 0
+road 2941 1 50 xyz 206.14 14.76 -189.55 yaw 1.48 err 0.07 speed 9.09 dist 398.2 off 0.9 back 0 recover 0
+removed 3889 lod 33
+cutout joins 14
+merged 5/1018
+vertices 5551/9601 indices 7731/22131
+progress 3000 rendered 3000 samples 2207083 temp 67454
+PCM sent 2201472 peak 32767 xruns 0 errors 0 pending 6796 silence 0 stretch 0
+fallback 0.00 1.00 14.98 -0.00
+road 3001 1 51 xyz 210.41 15.30 -189.12 yaw 1.48 err 0.07 speed 5.39 dist 405.6 off 1.0 back 0 recover 0
+road 3061 1 52 xyz 215.69 15.97 -188.61 yaw 1.47 err 0.09 speed 5.85 dist 410.9 off 2.0 back 0 recover 0
+fallback -0.00 0.00 -0.00 0.00
+road 3121 1 54 xyz 222.93 16.92 -187.80 yaw 1.45 err 0.09 speed 7.78 dist 418.2 off 1.4 back 0 recover 0
+road 3181 1 56 xyz 231.62 18.06 -186.68 yaw 1.43 err 0.09 speed 8.94 dist 426.9 off 2.2 back 0 recover 0
+fallback -0.00 0.00 -0.00 -0.00
+road 3241 1 59 xyz 240.22 19.21 -185.49 yaw 1.43 err -0.07 speed 8.64 dist 435.6 off 1.7 back 0 recover 0
+removed 2967 lod 26
+cutout joins 77
+merged 1/897
+vertices 5351/8383 indices 7327/20214
+progress 3300 rendered 3300 samples 2427792 temp 66644
+PCM sent 2421972 peak 32767 xruns 0 errors 0 pending 7005 silence 0 stretch 0
+road 3301 1 61 xyz 248.63 20.28 -183.74 yaw 1.35 err -0.47 speed 8.57 dist 444.2 off 1.0 back 0 recover 0
+fallback -0.00 0.00 -0.00 -0.00
+road 3361 1 62 xyz 252.86 20.87 -180.63 yaw 0.91 err -1.00 speed 3.75 dist 449.6 off 2.1 back 0 recover 0
+road 3421 1 63 xyz 252.65 21.24 -178.29 yaw 0.30 err -0.86 speed 2.23 dist 452.0 off 4.1 back 0 recover 0
+fallback -0.00 0.00 -0.00 6.06
+road 3481 1 66 xyz 250.93 21.65 -176.58 yaw -0.34 err -0.51 speed 2.64 dist 454.5 off 5.2 back 0 recover 0
+road 3541 1 67 xyz 248.25 22.07 -175.10 yaw -0.84 err -0.22 speed 3.39 dist 457.5 off 4.3 back 0 recover 0
+removed 10057 lod 71
+cutout joins 7
+merged 3/1441
+vertices 6061/17214 indices 8913/34709
+progress 3600 rendered 3600 samples 2648500 temp 68669
+PCM sent 2646882 peak 32767 xruns 0 errors 0 pending 2803 silence 0 stretch 0
+PCM sent 2650126 peak 32767 xruns 0 errors 0 pending 0 silence 0 stretch 0
+HDMI flips 3600 refresh spans 3600 restored 1920x1080
+Peak sensor 70046
+result ticks 3600 rate 59.945300 wall 60.017218 speed 100.0625 rendered 3600 fps 59.9828 dup 0 samples 2648500 audio_speed 100.0658 vb 1 dimensions 640x480
+snap 4740 49a044ae nonblack 307200 glerr 0
+scaled 0 output 640x480

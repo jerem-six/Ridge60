@@ -1,0 +1,55 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+root=$PWD
+fail(){ echo "$*" >&2; exit 1; }
+sha256sum --quiet -c trail.sha256 || exit 1
+sha256sum --quiet -c boost.sha256 || exit 1
+echo "941c3e43ce3c3e9e2bd4187850a446017a078e63783642375bbb7cb5267f8f26  ridgeline.elf" | sha256sum -c -
+mode=rivals
+export RIDGE_PIN=1
+unset RIDGE_TEST_STOP SCALE BOX NEAR FULLVBO NOBATCH PAN_MESA_DEBUG LIBGL_ALWAYS_SOFTWARE RIDGE_AUTO RIDGE_SETUP RIDGE_INSPECT RIVALS WEAVE
+if [ -f mesa.json ] && [ -d lib ]; then
+ export LD_LIBRARY_PATH="$root/lib" LIBGL_DRIVERS_PATH="$root/dri" __EGL_VENDOR_LIBRARY_FILENAMES="$root/mesa.json"
+ if [ -d gbm ]; then export GBM_BACKENDS_PATH="$root/gbm"; fi
+fi
+[ -f ridgeline.elf ] && [ -x bin/ridge-boost ] && [ -f boost.so ] || fail "Need ridgeline.elf, bin/ridge-boost and boost.so"
+if [ -f boost.sha256 ]; then sha256sum --quiet -c boost.sha256 || fail "Boost files failed verification"; fi
+RIDGE_GPU=
+for card in /sys/class/drm/card[0-9]*; do
+ [ -e "$card/device/driver" ] || continue
+ [ "$(basename "$(readlink -f "$card/device/driver")")" = panfrost ] || continue
+ RIDGE_GPU="/dev/dri/${card##*/}"; break
+done
+[ -n "$RIDGE_GPU" ] && [ -w "$RIDGE_GPU" ] || fail "No writable Panfrost card. Check the GPU driver and video group."
+export RIDGE_GPU
+RIDGE_KMS=
+for c in /sys/class/drm/card*-HDMI-A-*; do
+ [ -f "$c/status" ] && [ "$(cat "$c/status")" = connected ] || continue
+ card=${c##*/}; RIDGE_KMS=/dev/dri/${card%%-*}; RIDGE_CONNECTOR=$c/connector_id; break
+done
+[ -n "$RIDGE_KMS" ] || fail "Connect the HDMI monitor and retry"
+[ -w "$RIDGE_KMS" ] && [ "$(cat "$c/enabled")" = enabled ] || fail "Need a writable active HDMI console"
+grep -qx 640x480 "$c/modes" || fail "Monitor lacks 640x480"
+export RIDGE_KMS RIDGE_CONNECTOR
+echo "GPU $RIDGE_GPU   |   HDMI $RIDGE_KMS   |   640x480 available"
+
+export RIDGE_PCM=plughw:CARD=Codec,DEV=0
+if [ -z "${RIDGE_PCM:-}" ]; then
+ for f in /proc/asound/card*/id; do
+   [ -f "$f" ] || continue
+   case "$(cat "$f")" in *HDMI*|*hdmi*) RIDGE_PCM="plughw:CARD=$(cat "$f"),DEV=0"; break;; esac
+ done
+fi
+[ -n "${RIDGE_PCM:-}" ] || fail "Set RIDGE_PCM to the HDMI PCM shown by aplay -l"
+export RIDGE_PCM
+echo "Audio $RIDGE_PCM"
+export STRIP=1 DETAIL=${DETAIL:-36} RING=${RING:-8} LOD=1 COARSE=1
+export RIDGE_AUTO=1 RIDGE_SETUP=660 RIVALS=1 DETAIL=36 RING=8
+export RIDGE_PCM=plughw:CARD=Codec,DEV=0
+run=$(mktemp -d ./trail-XXXXXX)
+echo "Ridge60 Boost rivals | results in $root/$run"
+cd "$run"
+echo "Ridge60 Boost rivals" > trailrun2.log
+../bin/trail2 ../boost.so 480 108000 cold >> trailrun2.log 2>&1 || { tail -15 trailrun2.log; exit 1; }
+python3 ../score-trail30.py .
