@@ -1,0 +1,84 @@
+--- a/exact.cpp
++++ b/exact.cpp
+@@ -147,7 +147,7 @@
+  }
+  snap(warm);frames=dups=0;samples=0;scaled=0;
+  std::vector<long> dt;dt.reserve(ticks);
+- Monitor screen; if(getenv("RING"))screen.buffers=std::max(3,std::min(8,atoi(getenv("RING")))); if(!screen.setup(display,z))return 41; GLsync fence[2]={};
++ Monitor screen; if(getenv("RING"))screen.buffers=std::max(3,std::min(12,atoi(getenv("RING")))); if(!screen.setup(display,z))return 41; GLsync fence[2]={};
+  if(getenv("SCALE"))return 30;
+  puts("Native 640x480 | GPU fence limit 2 | separate HDMI queue");
+  if(getenv("RIDGE_PIN"))isolateEmu();
+@@ -201,7 +201,3 @@
+  fclose(times);
+  retro_unload_game();if(hw.context_destroy)hw.context_destroy();retro_deinit();if(badScale)return 26;return !sound.errors&&sound.sent&&width==640&&height==480&&frames+dups==ticks&&frames>0&&vb?0:10;
+ }
+-
+-
+-
+-
+--- a/portable.h
++++ b/portable.h
+@@ -7,8 +7,8 @@
+ static volatile sig_atomic_t stopNow;
+ struct Monitor {
+  int buffers=5; std::vector<unsigned> seq; int fd=-1,front=0,pending=-1,events=0;
+- uint32_t connector=0,scan[8]={},first=0,last=0;
+- GLuint target[8]={};
++ uint32_t connector=0,scan[12]={},first=0,last=0;
++ GLuint target[12]={};
+  drm_mode_crtc old{};
+  bool active=false;
+  bool call(unsigned long req,void* arg){
+--- a/exact-io.h
++++ b/exact-io.h
+@@ -12,7 +12,7 @@
+  std::thread worker;
+  std::mutex lock;
+  std::condition_variable ready;
+- int16_t fifo[8192][2]={};
++ int16_t fifo[16384][2]={};
+  unsigned head=0,count=0;
+  bool done=false,exact=false;
+  void measure(){
+@@ -41,9 +41,9 @@
+    for(size_t i=0;i<2*n;i++)peak=std::max(peak,labs(d[i]));
+    std::unique_lock<std::mutex> g(lock);
+    for(size_t j=0;j<n;j++){
+-     if(count>=7200)ready.wait(g,[&]{return count<7200||errors||done;});
++     if(count>=11000)ready.wait(g,[&]{return count<11000||errors||done;});
+      if(errors||done)return n;
+-     memcpy(fifo[(head+count++)%8192],d+2*j,4);
++     memcpy(fifo[(head+count++)%16384],d+2*j,4);
+      if(count==3200||(exact&&count==441))ready.notify_all();
+    }
+    return n;
+@@ -64,19 +64,19 @@
+      unsigned take=done?n:std::min(count,count>=1700?441u:std::max(180u,count*441/1700));
+      if(exact){
+        take=std::min(count,n);silence+=n-take;
+-       for(unsigned j=0;j<take;j++)memcpy(d+2*j,fifo[(head+j)%8192],4);
++       for(unsigned j=0;j<take;j++)memcpy(d+2*j,fifo[(head+j)%16384],4);
+      }else if(take){
+        stretch+=n-take;
+        for(unsigned j=0;j<n;j++){
+          double pos=j*double(take)/n;
+          unsigned a=unsigned(pos),b=std::min(a+1,take-1);
+          for(int c=0;c<2;c++){
+-           int x=fifo[(head+a)%8192][c],y=fifo[(head+b)%8192][c];
++           int x=fifo[(head+a)%16384][c],y=fifo[(head+b)%16384][c];
+            d[j*2+c]=x+(y-x)*(pos-a);
+          }
+        }
+      }else silence+=n;
+-     head=(head+take)%8192;count-=take;ready.notify_all();
++     head=(head+take)%16384;count-=take;ready.notify_all();
+      g.unlock();
+    size_t i=0; int retries=0;
+    while(i<n){
+@@ -165,5 +165,3 @@
+  }
+ };
+ static Pad pad;
+-
+-

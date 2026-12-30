@@ -1,0 +1,756 @@
+--- a/core/rend/gles/gles.cpp
++++ b/core/rend/gles/gles.cpp
+@@ -1,3 +1,4 @@
++#include <dlfcn.h>
+ #include "glcache.h"
+ #include "gles.h"
+ #include "quad.h"
+@@ -202,9 +203,11 @@
+ in lowp vec4 in_offs;
+ in highp vec2 in_uv;
+ /* output */
+-INTERPOLATION out highp vec4 vtx_base;
+-INTERPOLATION out highp vec4 vtx_offs;
++INTERPOLATION out mediump vec4 vtx_base;
++INTERPOLATION out mediump vec4 vtx_offs;
+ out highp vec3 vtx_uv;
++out mediump float haze;
++uniform lowp sampler2D fog_table;
+ 
+ void main()
+ {
+@@ -217,28 +220,15 @@
+ 	vpos.z = depth_scale.x + depth_scale.y * vpos.w;
+ 	vpos.xy *= vpos.w;
+ #else
+-	#if pp_Gouraud == 1
+-		vtx_base *= vpos.z;
+-		vtx_offs *= vpos.z;
+-	#endif
+-	vtx_uv = vec3(in_uv * vpos.z, vpos.z);
+-	#if SCALE_POS == 1
+-		// Same screen position, but keep clip coords small so the GPU clipper
+-		// never sees huge values. Varyings are pre-multiplied by the clip w and
+-		// recovered in the fragment shader with gl_FragCoord.w.
+-		highp float s = 1.0 / max(1.0, max(abs(vpos.x), abs(vpos.y)));
+-		vpos = vec4(vpos.xy * s, 0.0, s);
+-		vtx_uv *= s;
+-		#if pp_Gouraud == 1
+-			vtx_base *= s;
+-			vtx_offs *= s;
+-		#endif
+-	#else
+-		vpos.w = 1.0;
+-		vpos.z = 0.0;
+-	#endif
+-#endif
+-	gl_Position = vpos;
++	vtx_uv=vec3(in_uv,1.);
++   highp float fogZ=clamp(vpos.z*sp_FOG_DENSITY,1.,255.9999);
++   highp float fidx=float(floatBitsToUint(fogZ)-0x3f800000u)*(1./524288.);
++   haze=textureLod(fog_table,vec2((floor(fidx)+.5)/128.,.75-fract(fidx)*.5),0.).r;
++   vpos.w=1./max(vpos.z,1.e-12);
++   vpos.z=clamp(depth_scale.x-vpos.w,-vpos.w,vpos.w);
++   vpos.xy*=vpos.w;
++ #endif
++ gl_Position = vpos;
+ }
+ )";
+ 
+@@ -251,7 +241,9 @@
+ uniform lowp vec4 pp_ClipTest;
+ uniform lowp vec3 sp_FOG_COL_RAM,sp_FOG_COL_VERT;
+ uniform highp float sp_FOG_DENSITY;
+-uniform sampler2D tex,fog_table;
++uniform sampler2D tex;
++uniform lowp sampler2D fog_table;
++in mediump float haze;
+ uniform lowp float trilinear_alpha;
+ uniform lowp vec4 fog_clamp_min;
+ uniform lowp vec4 fog_clamp_max;
+@@ -273,8 +265,8 @@
+ #endif
+ 
+ /* Vertex input*/
+-INTERPOLATION in highp vec4 vtx_base;
+-INTERPOLATION in highp vec4 vtx_offs;
++INTERPOLATION in mediump vec4 vtx_base;
++INTERPOLATION in mediump vec4 vtx_offs;
+ in highp vec3 vtx_uv;
+ 
+ lowp float fog_mode2(highp float w)
+@@ -375,7 +367,7 @@
+ #elif SCALE_POS == 1
+ #define depth (vtx_uv.z * gl_FragCoord.w)
+ #else
+-#define depth vtx_uv.z
++#define depth gl_FragCoord.w
+ #endif
+ 
+ void main()
+@@ -388,8 +380,8 @@
+ 	#endif
+ 	
+ #if SECACCUM == 0
+-	highp vec4 color = vtx_base;
+-	highp vec4 offset = vtx_offs;
++	mediump vec4 color = vtx_base;
++	mediump vec4 offset = vtx_offs;
+ 	#if pp_Gouraud == 1 && TARGET_GL != GLES2
+ 		color /= vtx_uv.z;
+ 		offset /= vtx_uv.z;
+@@ -398,7 +390,7 @@
+ 		color.a=1.0;
+ 	#endif
+ 	#if pp_FogCtrl==3
+-		color = vec4(sp_FOG_COL_RAM.rgb, fog_mode2(depth));
++		color = vec4(sp_FOG_COL_RAM.rgb, haze);
+ 	#endif
+ 	#if pp_Texture==1
+ 	{
+@@ -455,7 +447,7 @@
+ 	color = fog_clamp(color);
+ 	
+ 	#if pp_FogCtrl == 0
+-		color.rgb = mix(color.rgb, sp_FOG_COL_RAM.rgb, fog_mode2(depth)); 
++		color.rgb = mix(color.rgb, sp_FOG_COL_RAM.rgb, haze); 
+ 	#endif
+ 	#if pp_FogCtrl == 1 && pp_Offset==1 && pp_BumpMap == 0
+ 		color.rgb = mix(color.rgb, sp_FOG_COL_VERT.rgb, offset.a);
+@@ -486,7 +478,7 @@
+ #else
+ 	highp float w = 100000.0 * vtx_uv.z;
+ #endif
+-	gl_FragDepth = log2(1.0 + max(w, -0.999999)) / 34.0;
++	
+ 
+ #if DITHERING == 1
+ 	mediump float ditherTable[16] = float[](
+@@ -518,7 +510,7 @@
+ #else
+ 	highp float w = 100000.0 * vtx_uv.z;
+ #endif
+-	gl_FragDepth = log2(1.0 + max(w, -0.999999)) / 34.0;
++	
+ #endif
+ 	gl_FragColor=vec4(0.0, 0.0, 0.0, sp_ShaderColor);
+ }
+@@ -1264,10 +1256,10 @@
+ 		short_idx.reserve(gl.rendContext->idx.size());
+ 		for (u32 i : gl.rendContext->idx)
+ 			short_idx.push_back(i);
+-		gl.vbo.idxs->update(short_idx.data(), short_idx.size() * sizeof(u16));
++		{gl.vbo.idxs->bind();glBufferData(GL_ELEMENT_ARRAY_BUFFER, short_idx.size() * sizeof(u16),short_idx.data(),GL_STREAM_DRAW);}
+ 	}
+ 	else
+-		gl.vbo.idxs->update(gl.rendContext->idx.data(), gl.rendContext->idx.size() * sizeof(decltype(*gl.rendContext->idx.data())));
++		{gl.vbo.idxs->bind();glBufferData(GL_ELEMENT_ARRAY_BUFFER, gl.rendContext->idx.size() * sizeof(decltype(*gl.rendContext->idx.data())),gl.rendContext->idx.data(),GL_STREAM_DRAW);}
+ 	glCheck();
+ }
+ 
+@@ -1290,6 +1282,8 @@
+ 
+ 	gl.matrices.CalcMatrices(gl.rendContext, width, height);
+ 	ShaderUniforms.ndcMat = gl.matrices.GetNormalMatrix();
++    const bool direct = !is_rtt && !config::EmulateFramebuffer && !config::PowerVR2Filter && width==640 && height==480;
++    
+ 
+ 	ShaderUniforms.depth_coefs[0] = 2.f / vtx_max_fZ;
+ 	ShaderUniforms.depth_coefs[1] = -1.f;
+@@ -1388,7 +1382,10 @@
+ 	if (outputFB == nullptr)
+ 		return false;
+ 
+-	//Color is cleared by the background plane
++	if(direct){
++      glBindFramebuffer(GL_FRAMEBUFFER,glsm_get_current_framebuffer());
++      
++    }
+ 
+ 	glcache.Disable(GL_SCISSOR_TEST);
+ 
+@@ -1402,19 +1399,197 @@
+ 	else
+ 		glcache.ClearColor(0.f, 0.f, 0.f, 0.f);
+ 
+-	if (is_rtt || gl.rendContext->clearFramebuffer)
++	if (direct || is_rtt || gl.rendContext->clearFramebuffer)
+ 		glClear(GL_COLOR_BUFFER_BIT);
+ 	//move vertex to gpu
+ 	//Main VBO
+-	gl.vbo.geometry->update(&gl.rendContext->verts[0], gl.rendContext->verts.size() * sizeof(decltype(gl.rendContext->verts[0])));
+-
+-	upload_vertex_indices();
++	static std::vector<u8> packed;
++   auto& verts=gl.rendContext->verts;
++   static_assert(offsetof(Vertex,col1)==28);
++   gl.index_type=verts.size()<65535?GL_UNSIGNED_SHORT:GL_UNSIGNED_INT;
++   
++   auto& idx=gl.rendContext->idx;
++   if(direct && gl.index_type==GL_UNSIGNED_SHORT){
++     int removed=0,lod=0;
++     const bool coarse=getenv("COARSE"),box=getenv("BOX");
++     if(getenv("LOD")){
++       for(auto& p:gl.rendContext->global_param_op){
++         if(p.count<512||p.isp.CullMode>1)continue;
++         u32 start=p.first;
++         for(u32 i=start;i<=p.first+p.count;i++)if(i==p.first+p.count||idx[i]==~0u){
++           int n=i-start,r=n==158?8:4,w=n==46?4:8;
++           if(n==158||n==78||n==46){
++             int stride=2*w+4;
++             auto at=[&](int y,int x){return start+(y?y-1:0)*stride+2*x+(!y);};
++             auto v=[&](int y,int x)->const Vertex&{return verts[idx[at(y,x)]];};
++             bool valid=true;
++             for(int y=1;y<r&&valid;y++)for(int x=1;x<w;x++){
++               auto& b=verts[idx[start+stride*y+2*x+1]];
++               if(memcmp(&v(y,x),&b,12)){valid=false;break;}
++             }
++             if(valid){
++               lod++;
++               for(int y=1;y<r;y+=2)for(int x=1;x<w;x+=2){
++                 u32 target=idx[at(y-1,x-1)];
++                 idx[at(y,x)]=idx[start+stride*y+2*x+1]=target;
++                 if(coarse){
++                   if(x+1<w)idx[at(y,x+1)]=idx[start+stride*y+2*x+3]=idx[at(y-1,x+1)];
++                   if(y+1<r)idx[at(y+1,x)]=idx[start+stride*(y+1)+2*x+1]=idx[at(y+1,x-1)];
++                 }
++               }
++             }
++           }
++           start=i+1;
++         }
++       }
++     }
++     const float detail=getenv("DETAIL")?atof(getenv("DETAIL")):1.f;
++     auto reduce=[&](std::vector<PolyParam>& group){for(auto& p:group){
++       bool terrain=&group==&gl.rendContext->global_param_op && p.count>=512 && p.isp.CullMode<=1;
++       int grids=0;
++       if(terrain){
++         u32 len=0;
++         for(u32 j=p.first;j<p.first+p.count;j++){
++           if(idx[j]!=~0u){len++;continue;}
++           if(len==46||len==78||len==158)grids++;
++           len=0;
++         }
++       }
++       const bool small=grids<2 && p.count>12;
++       if(p.count<3)continue;
++       u32 start=idx.size(), strip=0,run=0,a=0,b=0;
++       for(u32 i=0;i<p.count;i++){
++         u32 c=idx[p.first+i];
++         if(c==~0u){run=strip=0;continue;}
++         if(strip>=2){
++           const auto &A=verts[a], &B=verts[b], &C=verts[c];
++           auto eq=[](const Vertex& x,const Vertex& y){return x.x==y.x&&x.y==y.y&&x.z==y.z;};
++           auto miss=[](float x,float y,float z){
++             float lo=std::min(x,std::min(y,z)),hi=std::max(x,std::max(y,z));
++             return hi<.49f||floorf(lo+.49f)==floorf(hi+.51f);
++           };
++           bool zero=eq(A,B)||eq(B,C)||eq(A,C)||miss(A.x,B.x,C.x)||miss(A.y,B.y,C.y)
++             ||(A.x>639.51f&&B.x>639.51f&&C.x>639.51f)||(A.y>479.51f&&B.y>479.51f&&C.y>479.51f);
++           if(!zero && !box){
++             float x0=ceilf(std::min({A.x,B.x,C.x})-.51f)+.5f;
++             float y0=ceilf(std::min({A.y,B.y,C.y})-.51f)+.5f;
++             float x1=std::max({A.x,B.x,C.x})+.01f,y1=std::max({A.y,B.y,C.y})+.01f;
++             if(x1-x0<6 && y1-y0<6){
++               auto side=[](const Vertex& a,const Vertex& b,float x,float y){
++                 float dx=b.x-a.x,dy=b.y-a.y;
++                 float e=dx*(y-a.y)-dy*(x-a.x),eps=.025f*(fabsf(dx)+fabsf(dy))+.001f;
++                 return (e>eps?1:e< -eps?2:0);
++               };
++               zero=true;
++               for(float y=y0;y<=y1&&zero;y+=1.f)for(float x=x0;x<=x1;x+=1.f)
++                 if((side(A,B,x,y)|side(B,C,x,y)|side(C,A,x,y))!=3){zero=false;break;}
++             }
++           }
++           if(!zero && small && A.z<0.012f && B.z<0.012f && C.z<0.012f){
++             float twice=fabsf((A.x-B.x)*(A.y-C.y)-(A.y-B.y)*(A.x-C.x));
++             zero=twice<2.f*detail;
++           }
++           removed+=zero;
++           if(zero)run=0;
++           else{
++             if(!run){
++               if(idx.size()>start)idx.push_back(~0u);
++               if(strip&1)idx.push_back(a);
++               idx.push_back(a);idx.push_back(b);
++             }
++             idx.push_back(c);run++;
++           }
++         }
++         a=b;b=c;strip++;
++       }
++       p.first=start;p.count=idx.size()-start;
++     }};
++     reduce(gl.rendContext->global_param_op);reduce(gl.rendContext->global_param_pt);
++     if(config::PerStripSorting)reduce(gl.rendContext->global_param_tr);
++     static int k=0;if(++k%300==0)printf("removed %d lod %d\n",removed,lod);
++   }
++   if(direct && gl.index_type==GL_UNSIGNED_SHORT && gl.rendContext->render_passes.size()==1 && config::PerStripSorting && !getenv("FULLVBO")){
++
++      if(!getenv("NOBATCH")){
++       auto& ops=gl.rendContext->global_param_op;
++       auto& pt=gl.rendContext->global_param_pt;
++       int joins=0;
++       for(size_t i=0;i<pt.size();i++){
++         auto& p=pt[i];
++         if(p.count<3||p.isp.CullMode>1)continue;
++         u32 base=idx.size();
++         auto add=[&](const PolyParam& q){
++           if(idx.size()>base)idx.push_back(~0u);
++           for(u32 j=0;j<q.count;j++){u32 val=idx[q.first+j];idx.push_back(val);}
++         };
++         for(size_t j=i+1;j<pt.size();j++){
++           auto& q=pt[j];
++           if(q.count<3||q.texture!=p.texture||q.isp.CullMode!=p.isp.CullMode||!p.equivalentIgnoreCullingDirection(q))continue;
++           if(idx.size()==base)add(p);
++           add(q);q.count=0;joins++;
++         }
++         if(idx.size()>base){p.first=base;p.count=idx.size()-base;}
++       }
++       static int ptseq=0;if(++ptseq%300==0)printf("cutout joins %d\n",joins);
++       auto solid=[](const PolyParam& p){return p.isp.DepthMode==4&&!p.isp.ZWriteDis&&p.tsp.SrcInstr==1&&p.tsp.DstInstr==0;};
++       int merged=0;
++       for(size_t i=0;i<ops.size();i++){
++         auto& p=ops[i];
++         if(p.count<3||!solid(p))continue;
++         u32 base=idx.size();
++         auto emit=[&](PolyParam& q){
++           if(idx.size()>base)idx.push_back(~0u);
++           for(u32 j=0;j<q.count;j++){u32 val=idx[q.first+j];idx.push_back(val);}
++         };
++         for(size_t j=i+1;j<ops.size();j++){
++           auto& q=ops[j];
++           if(q.count<3)continue;
++           if(!solid(q))break;
++           if(q.texture!=p.texture||q.isp.CullMode!=p.isp.CullMode||!p.equivalentIgnoreCullingDirection(q))continue;
++           if(idx.size()==base)emit(p);
++           emit(q);q.count=0;merged++;
++         }
++         if(idx.size()>base){p.first=base;p.count=idx.size()-base;}
++       }
++       static int seq=0;if(++seq%300==0)printf("merged %d/%zu\n",merged,ops.size());
++      }
++      static std::vector<u16> remap,indices;
++      remap.assign(verts.size(),0xffff);
++      indices.clear();indices.reserve(idx.size());
++      packed.resize(28*verts.size());
++      u32 count=0;
++      auto compact=[&](std::vector<PolyParam>& polys){
++        for(auto& p:polys){
++          if(p.count<3)continue;
++          u32 offset=indices.size();
++          for(u32 i=p.first;i<p.first+p.count;i++){
++            u32 v=idx[i];
++            if(v==~0u){indices.push_back(0xffff);continue;}
++            if(remap[v]==0xffff){
++              memcpy(packed.data()+count*28,&verts[v],28);remap[v]=count++;
++            }
++            indices.push_back(remap[v]);
++          }
++          p.first=offset;
++        }
++      };
++      compact(gl.rendContext->global_param_op);
++      compact(gl.rendContext->global_param_pt);
++      compact(gl.rendContext->global_param_tr);
++      gl.vbo.geometry->bind();glBufferData(GL_ARRAY_BUFFER,count*28,packed.data(),GL_STREAM_DRAW);
++      gl.vbo.idxs->bind();glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices.size()*2,indices.data(),GL_STREAM_DRAW);
++      static int n=0;if(++n%300==0)printf("vertices %u/%zu indices %zu/%zu\n",count,verts.size(),indices.size(),idx.size());
++   }else{packed.resize(28*verts.size());
++   for(size_t i=0;i<verts.size();i++) memcpy(packed.data()+28*i,&verts[i],28);
++   {gl.vbo.geometry->bind();glBufferData(GL_ARRAY_BUFFER,packed.size(),packed.data(),GL_STREAM_DRAW);}
++   upload_vertex_indices();}
+ 
+ 	//Modvol VBO
+ 	if (!gl.rendContext->modtrig.empty())
+ 		gl.vbo.modvols->update(&gl.rendContext->modtrig[0], gl.rendContext->modtrig.size() * sizeof(decltype(gl.rendContext->modtrig[0])));
+ 
+ 	Rect scissor = gl.matrices.getBaseScissor();
++    
+ 	ShaderUniforms.base_clipping.x = scissor.origin.x;
+ 	ShaderUniforms.base_clipping.y = scissor.origin.y;
+ 	ShaderUniforms.base_clipping.width = scissor.size.x;
+@@ -1442,7 +1617,19 @@
+ 	drawStrips();
+ #ifdef LIBRETRO
+ 	if (!is_rtt && !config::EmulateFramebuffer)
+-		postProcessor.render(glsm_get_current_framebuffer());
++		{
++      if(direct){
++        glFrontFace(GL_CCW);
++        glcache.Disable(GL_SCISSOR_TEST);
++        glcache.Disable(GL_DEPTH_TEST);
++        glcache.Disable(GL_STENCIL_TEST);
++        glcache.Disable(GL_CULL_FACE);
++        glcache.Disable(GL_BLEND);
++        const GLenum drop[]={GL_DEPTH_ATTACHMENT,GL_STENCIL_ATTACHMENT};
++        static auto invalidate=(void(*)(GLenum,GLsizei,const GLenum*))dlsym(RTLD_DEFAULT,"glInvalidateFramebuffer");
++        if(invalidate)invalidate(GL_FRAMEBUFFER,2,drop);
++      }else postProcessor.render(glsm_get_current_framebuffer());
++    }
+ #endif
+ 
+ 	if (is_rtt)
+--- a/core/rend/gles/gldraw.cpp
++++ b/core/rend/gles/gldraw.cpp
+@@ -495,19 +495,18 @@
+ {
+ 	//setup vertex buffers attrib pointers
+ 	glEnableVertexAttribArray(VERTEX_POS_ARRAY);
+-	glVertexAttribPointer(VERTEX_POS_ARRAY, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex,x));
++	glVertexAttribPointer(VERTEX_POS_ARRAY, 3, GL_FLOAT, GL_FALSE, 28, (void*)offsetof(Vertex,x));
+ 
+ 	glEnableVertexAttribArray(VERTEX_COL_BASE_ARRAY);
+-	glVertexAttribPointer(VERTEX_COL_BASE_ARRAY, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), (void*)offsetof(Vertex,col));
++	glVertexAttribPointer(VERTEX_COL_BASE_ARRAY, 4, GL_UNSIGNED_BYTE, GL_TRUE, 28, (void*)offsetof(Vertex,col));
+ 
+ 	glEnableVertexAttribArray(VERTEX_COL_OFFS_ARRAY);
+-	glVertexAttribPointer(VERTEX_COL_OFFS_ARRAY, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), (void*)offsetof(Vertex,spc));
++	glVertexAttribPointer(VERTEX_COL_OFFS_ARRAY, 4, GL_UNSIGNED_BYTE, GL_TRUE, 28, (void*)offsetof(Vertex,spc));
+ 
+ 	glEnableVertexAttribArray(VERTEX_UV_ARRAY);
+-	glVertexAttribPointer(VERTEX_UV_ARRAY, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex,u));
+-
+-	glEnableVertexAttribArray(VERTEX_NORM_ARRAY);
+-	glVertexAttribPointer(VERTEX_NORM_ARRAY, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, nx));
++	glVertexAttribPointer(VERTEX_UV_ARRAY, 2, GL_FLOAT, GL_FALSE, 28, (void*)offsetof(Vertex,u));
++
++	glDisableVertexAttribArray(VERTEX_NORM_ARRAY);
+ }
+ 
+ static void bindMainVBO()
+--- a/core/rend/TexCache.cpp
++++ b/core/rend/TexCache.cpp
+@@ -1098,7 +1098,29 @@
+ 		case fbde_888:		// 888 RGB
+ 			for (int y = 0; y < height; y++)
+ 			{
+-				for (int i = 0; i < width; i += 4)
++				int i = 0;
++#if HOST_CPU == CPU_ARM64
++				// 16 packed BGR pixels span 12 logical words across the two VRAM banks.
++				for (; i + 16 <= width && pvr32SpanIsContiguous(addr, 48); i += 16, addr += 48)
++				{
++					const u32 *s = (const u32 *)&vram[pvr_map32(addr)];
++					uint8x16x3_t lanes;
++					lanes.val[0] = vreinterpretq_u8_u32(vld2q_u32(s).val[0]);
++					lanes.val[1] = vreinterpretq_u8_u32(vld2q_u32(s + 8).val[0]);
++					lanes.val[2] = vreinterpretq_u8_u32(vld2q_u32(s + 16).val[0]);
++					const uint8x16_t rgba = {2,1,0,64, 5,4,3,64, 8,7,6,64, 11,10,9,64};
++					const uint8x16_t bgra = {0,1,2,64, 3,4,5,64, 6,7,8,64, 9,10,11,64};
++					const uint8x16_t order = std::is_same_v<Packer, RGBAPacker> ? rgba : bgra;
++					const uint8x16_t alpha = vreinterpretq_u8_u32(vdupq_n_u32(0xff000000));
++					for (int j = 0; j < 4; j++)
++					{
++						const uint8x16_t idx = vaddq_u8(order, vdupq_n_u8(j * 12));
++						vst1q_u8((u8 *)dst, vqtbx3q_u8(alpha, lanes, idx));
++						dst += 4;
++					}
++				}
++#endif
++				for (; i < width; i += 4)
+ 				{
+ 					u32 src = pvr_read32p<u32>(addr);
+ 					*dst++ = Packer::pack(src >> 16, src >> 8, src, 0xff);
+--- a/core/hw/pvr/pvr_mem.cpp
++++ b/core/hw/pvr/pvr_mem.cpp
+@@ -201,6 +201,7 @@
+ 	YUV_index = 0;
+ }
+ 
++static u32 dirtyWord=~0u, dirtyIndex;
+ //vram 32-64b
+ 
+ //read
+@@ -224,12 +225,28 @@
+ 		return;
+ 	}
+ 	addr &= ~(sizeof(T) - 1);
+-	T *pVram = (T *)&vram[pvr_map32(addr)];
++	if constexpr (!Internal && sizeof(T)==4)
++	{
++		if (addr == dirtyWord)
++		{
++			*(T *)&vram[dirtyIndex] = data;
++			return;
++		}
++	}
++	const u32 index = pvr_map32(addr);
++	T *pVram = (T *)&vram[index];
+ 	if constexpr (!Internal)
+ 	{
+ 		// check needed to avoid spurious FB write detections with VF3tb history videos
+ 		if (data != *pVram)
+-			FramebufferWatcher::Instance().vramCheck(addr & VRAM_MASK);
++			{
++				FramebufferWatcher::Instance().vramCheck(addr & VRAM_MASK);
++				if constexpr (sizeof(T)==4)
++				{
++					dirtyWord=addr;
++					dirtyIndex=index;
++				}
++			}
+ 	}
+ 	*pVram = data;
+ }
+@@ -325,6 +342,7 @@
+ 
+ void FramebufferWatcher::fbSizeUpdated()
+ {
++	dirtyWord=~0u;
+ 	size = (FB_R_SIZE.fb_y_size + 1) * (FB_R_SIZE.fb_x_size + FB_R_SIZE.fb_modulus) * 4;
+ 	fbs[0].end = fbs[0].start + size;
+ 	fbs[1].end = fbs[1].start + size;
+@@ -332,6 +350,7 @@
+ 
+ void FramebufferWatcher::fbSofUpdated(u32 sof)
+ {
++	dirtyWord=~0u;
+ 	u32 waddr = sof & VRAM_MASK;
+ 	if (waddr == fbs[0].start || waddr == fbs[1].start)
+ 		return;
+@@ -358,6 +377,7 @@
+ 
+ bool FramebufferWatcher::isDirty()
+ {
++	dirtyWord=~0u;
+ 	for (Framebuffer& fb : fbs)
+ 		if (fb.dirty) {
+ 			fb.dirty = false;
+@@ -378,6 +398,7 @@
+ 
+ void FramebufferWatcher::deserialize(Deserializer& deser)
+ {
++	dirtyWord=~0u;
+ 	if (deser.version() >= Deserializer::V61)
+ 	{
+ 		for (Framebuffer& fb : fbs)
+--- a/core/rec-ARM64/rec_arm64.cpp
++++ b/core/rec-ARM64/rec_arm64.cpp
+@@ -73,6 +73,7 @@
+ static DynaCode *linkBlockBranchStub;
+ static DynaCode *linkBlockNextStub;
+ static DynaCode *writeStoreQueue32;
++static int ridgeSlots=5;
+ static DynaCode *writeStoreQueue64;
+ 
+ static void jitWriteProtect(Sh4CodeBuffer &codeBuffer, bool enable)
+@@ -266,10 +267,9 @@
+ 
+ 		// scheduler
+ 		Ldr(w1, sh4_context_mem_operand(&sh4ctx.cycle_counter));
+-		Cmp(w1, 0);
+ 		Label cycles_remaining;
+-		B(&cycles_remaining, pl);
+-		Mov(w0, block->vaddr);
++        Tbz(w1,31,&cycles_remaining);
++        Mov(w0, block->vaddr);
+ 		GenCall(arm64_intc_sched);
+ 		Mov(w1, w0);
+ 		Bind(&cycles_remaining);
+@@ -909,7 +909,6 @@
+ 				}
+ 				break;
+ 
+-			/* fall back to the canonical implementations for better precision
+ 			case shop_fipr:
+ 				Add(x9, x28, op.rs1.reg_offset());
+ 				Ld1(v0.V4S(), MemOperand(x9));
+@@ -926,21 +925,16 @@
+ 				break;
+ 
+ 			case shop_ftrv:
+-				Add(x9, x28, op.rs1.reg_offset());
+-				Ld1(v0.V4S(), MemOperand(x9));
+-				Add(x9, x28, op.rs2.reg_offset());
+-				Ld1(v1.V4S(), MemOperand(x9, 16, PostIndex));
+-				Ld1(v2.V4S(), MemOperand(x9, 16, PostIndex));
+-				Ld1(v3.V4S(), MemOperand(x9, 16, PostIndex));
+-				Ld1(v4.V4S(), MemOperand(x9, 16, PostIndex));
+-				Fmul(v5.V4S(), v1.V4S(), s0, 0);
++				Ldr(q0,MemOperand(x28,op.rs1.reg_offset()));
++                Ldp(q1,q2,MemOperand(x28,op.rs2.reg_offset()));
++                Ldp(q3,q4,MemOperand(x28,op.rs2.reg_offset()+32));
++                Fmul(v5.V4S(), v1.V4S(), s0, 0);
+ 				Fmla(v5.V4S(), v2.V4S(), s0, 1);
+ 				Fmla(v5.V4S(), v3.V4S(), s0, 2);
+ 				Fmla(v5.V4S(), v4.V4S(), s0, 3);
+-				Add(x9, x28, op.rd.reg_offset());
+-				St1(v5.V4S(), MemOperand(x9));
+-				break;
+-			*/
++				Str(q5,MemOperand(x28,op.rd.reg_offset()));
++				break;
++			
+ 
+ 			case shop_frswap:
+ 				Add(x9, x28, op.rs1.reg_offset());
+@@ -1214,11 +1208,21 @@
+ 				else
+ 					Ldr(w11, sh4_context_mem_operand(&sh4ctx.sr.T));
+ 
+-				Cmp(w11, block->BlockType & 1);
+-
+ 				Label branch_not_taken;
+-
+-				B(ne, &branch_not_taken);
++                bool directBranch=false;
++#ifndef NO_BLOCK_LINKING
++                if(block->pBranchBlock){
++                    ptrdiff_t off=(intptr_t)block->pBranchBlock->code-(intptr_t)GetBuffer()->GetStartAddress<uintptr_t>();
++                    if(off > -990000 && off < 990000){
++                        Label target;
++                        BindToOffset(&target,off);
++                        if(block->BlockType & 1)Cbnz(w11,&target);else Cbz(w11,&target);
++                        directBranch=true;
++                    }
++                }
++#endif
++                if(!directBranch){
++                 if(block->BlockType & 1)Cbz(w11,&branch_not_taken);else Cbnz(w11,&branch_not_taken);
+ #ifndef NO_BLOCK_LINKING
+ 				if (block->pBranchBlock != NULL)
+ 				{
+@@ -1248,6 +1252,7 @@
+ 				}
+ 
+ 				Bind(&branch_not_taken);
++                }
+ 
+ #ifndef NO_BLOCK_LINKING
+ 				if (block->pNextBlock != NULL)
+@@ -1276,7 +1281,9 @@
+ 						GenBranch(arm64_no_update);
+ 					}
+ 				}
+-			}
++			while(GetBuffer()->GetCursorOffset()-start_offset<44)Nop();
++                verify(GetBuffer()->GetCursorOffset()-start_offset==44);
++                }
+ 			break;
+ 
+ 		case BET_DynamicJump:
+@@ -1373,7 +1380,15 @@
+ 	}
+ 
+ 	void GenMainloop()
+-	{
++    {
++        auto nearHandler=[&](auto fn){
++          intptr_t off=(intptr_t)fn-(intptr_t)CC_RW2RX(codeBuffer.getBase());
++          return off > -100*1024*1024 && off < 100*1024*1024;
++        };
++        ridgeSlots=codeBuffer.getSize()<24*1024*1024 && nearHandler(addrspace::read8SX32)
++          && nearHandler(addrspace::read16SX32)&&nearHandler(addrspace::read32)&&nearHandler(addrspace::read64)
++          && nearHandler(addrspace::write8)&&nearHandler(addrspace::write16)&&nearHandler(addrspace::write32)&&nearHandler(addrspace::write64)?(!mmu::enabled()?2:3):5;
++        printf("Memory slots %d\n",ridgeSlots);
+ 		Label no_update;
+ 		Label intc_sched;
+ 		Label end_mainloop;
+@@ -1457,7 +1472,7 @@
+ 		}
+ 		else
+ 		{
+-			// Use x28 as sh4 context pointer
++			if(ridgeSlots==2)Add(x27,x0,sizeof(Sh4Context));
+ 			Mov(x28, x0);
+ 		}
+ 		Label do_interrupts;
+@@ -1903,24 +1918,24 @@
+ 		// WARNING: the rewrite code relies on having 2 ops before the memory access
+ 		// Update rewrite (and perhaps read_memory_rewrite_size) if adding or removing code
+ 		Ubfx(x1, x0, 0, 29);
+-		Add(x1, x1, sizeof(Sh4Context), LeaveFlags);
++		if(ridgeSlots!=2)Add(x1, x1, sizeof(Sh4Context), LeaveFlags);
+ 
+ 		switch (op.size)
+ 		{
+ 		case 1:
+-			Ldrsb(w0, MemOperand(x28, x1));
++			Ldrsb(w0, MemOperand(ridgeSlots==2?x27:x28, x1));
+ 			break;
+ 
+ 		case 2:
+-			Ldrsh(w0, MemOperand(x28, x1));
++			Ldrsh(w0, MemOperand(ridgeSlots==2?x27:x28, x1));
+ 			break;
+ 
+ 		case 4:
+-			Ldr(w0, MemOperand(x28, x1));
++			Ldr(w0, MemOperand(ridgeSlots==2?x27:x28, x1));
+ 			break;
+ 
+ 		case 8:
+-			Ldr(x0, MemOperand(x28, x1));
++			Ldr(x0, MemOperand(ridgeSlots==2?x27:x28, x1));
+ 			break;
+ 		}
+ 		EnsureCodeSize(start_instruction, read_memory_rewrite_size);
+@@ -2045,24 +2060,24 @@
+ 		// WARNING: the rewrite code relies on having 2 ops before the memory access
+ 		// Update rewrite (and perhaps write_memory_rewrite_size) if adding or removing code
+ 		Ubfx(x7, x0, 0, 29);
+-		Add(x7, x7, sizeof(Sh4Context), LeaveFlags);
++		if(ridgeSlots!=2)Add(x7, x7, sizeof(Sh4Context), LeaveFlags);
+ 
+ 		switch(op.size)
+ 		{
+ 		case 1:
+-			Strb(w1, MemOperand(x28, x7));
++			Strb(w1, MemOperand(ridgeSlots==2?x27:x28, x7));
+ 			break;
+ 
+ 		case 2:
+-			Strh(w1, MemOperand(x28, x7));
++			Strh(w1, MemOperand(ridgeSlots==2?x27:x28, x7));
+ 			break;
+ 
+ 		case 4:
+-			Str(w1, MemOperand(x28, x7));
++			Str(w1, MemOperand(ridgeSlots==2?x27:x28, x7));
+ 			break;
+ 
+ 		case 8:
+-			Str(x1, MemOperand(x28, x7));
++			Str(x1, MemOperand(ridgeSlots==2?x27:x28, x7));
+ 			break;
+ 		}
+ 		EnsureCodeSize(start_instruction, write_memory_rewrite_size);
+@@ -2229,8 +2244,8 @@
+ 	std::vector<const VRegister*> call_fregs;
+ 	Arm64RegAlloc regalloc;
+ 	RuntimeBlockInfo* block = NULL;
+-	const int read_memory_rewrite_size = 5;	// ubfx, add, ldr for fast access. calling a handler can use more than 3 depending on offset
+-	const int write_memory_rewrite_size = 5; // ubfx, add, str
++	const int read_memory_rewrite_size = ridgeSlots;	// ubfx, add, ldr for fast access. calling a handler can use more than 3 depending on offset
++	const int write_memory_rewrite_size = ridgeSlots; // ubfx, add, str
+ 	Sh4Context& sh4ctx;
+ 	Sh4CodeBuffer& codeBuffer;
+ };
+@@ -2405,7 +2420,7 @@
+ 		verify(found);
+ 
+ 		// Skip the preceding ops (add, ubfx)
+-		u32 *code_rewrite = code_ptr - 2;
++		u32 *code_rewrite = code_ptr - (ridgeSlots==2?1:2);
+ 		Arm64Assembler *assembler = new Arm64Assembler(*sh4ctx, *codeBuffer, code_rewrite);
+ 		if (is_read)
+ 			assembler->GenReadMemorySlow(size);
+--- a/core/hw/aica/sgc_if.cpp
++++ b/core/hw/aica/sgc_if.cpp
+@@ -686,11 +686,11 @@
+ 		clip_verify((s64)sample * oRight >= 0);
+ 		clip_verify((s64)sample * oDsp >= 0);
+ 
+-		(this->*StepAEG)();
++		if (AEG.state==EG_Decay2) AegStep<EG_Decay2>(); else (this->*StepAEG)();
+ 		if (enabled)
+ 		{
+-			(this->*StepFEG)();
+-			(this->*StepStream)();
++			if (FEG.active) (this->*StepFEG)();
++			if (StepStream==&ChannelEx::StreamStep<PCM16,true,false>) StreamStep<PCM16,true,false>(); else (this->*StepStream)();
+ 			lfo.Step();
+ 		}
+ 		return true;

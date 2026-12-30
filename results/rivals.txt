@@ -1,0 +1,10 @@
+GPU Mali-G31 (Panfrost) OpenGL ES 3.1 Mesa 25.0.7-2+deb13u1
+HDMI 49 640x480 clock 25200 totals 800 x 525 restore 1920x1080
+Flycast-emu CPU3
+PCM plughw:CARD=HDMI,DEV=0 stereo S16_LE 44100
+Original PCM during timed drive | carry 1649
+PCM sent 2650954 peak 32768 xruns 0 errors 0 pending 0 silence 0 stretch 0
+HDMI flips 3600 refresh spans 3600 restored 1920x1080
+Peak sensor 80576
+result ticks 3600 rate 59.945300 wall 60.016667 speed 100.0635 rendered 3600 fps 59.9833 dup 0 samples 2648864 audio_speed 100.0804 vb 1 dimensions 640x480
+scaled 0 output 640x480

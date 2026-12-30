@@ -1,0 +1,57 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+root=$PWD
+fail(){ echo "$*" >&2; exit 1; }
+mode=${1:-check}
+export RIDGE_PIN=1
+unset RIDGE_TEST_STOP SCALE BOX NEAR FULLVBO NOBATCH PAN_MESA_DEBUG LIBGL_ALWAYS_SOFTWARE RIDGE_AUTO RIDGE_SETUP RIDGE_INSPECT RIVALS WEAVE
+if [ -f mesa.json ] && [ -d lib ]; then
+ export LD_LIBRARY_PATH="$root/lib" LIBGL_DRIVERS_PATH="$root/dri" __EGL_VENDOR_LIBRARY_FILENAMES="$root/mesa.json"
+ if [ -d gbm ]; then export GBM_BACKENDS_PATH="$root/gbm"; fi
+fi
+[ -f ridgeline.elf ] && [ -x bin/ridge-boost ] && [ -f boost.so ] || fail "Need ridgeline.elf, bin/ridge-boost and boost.so"
+if [ -f boost.sha256 ]; then sha256sum --quiet -c boost.sha256 || fail "Boost files failed verification"; fi
+RIDGE_GPU=
+for card in /sys/class/drm/card[0-9]*; do
+ [ -e "$card/device/driver" ] || continue
+ [ "$(basename "$(readlink -f "$card/device/driver")")" = panfrost ] || continue
+ RIDGE_GPU="/dev/dri/${card##*/}"; break
+done
+[ -n "$RIDGE_GPU" ] && [ -w "$RIDGE_GPU" ] || fail "No writable Panfrost card. Check the GPU driver and video group."
+export RIDGE_GPU
+RIDGE_KMS=
+for c in /sys/class/drm/card*-HDMI-A-*; do
+ [ -f "$c/status" ] && [ "$(cat "$c/status")" = connected ] || continue
+ card=${c##*/}; RIDGE_KMS=/dev/dri/${card%%-*}; RIDGE_CONNECTOR=$c/connector_id; break
+done
+[ -n "$RIDGE_KMS" ] || fail "Connect the HDMI monitor and retry"
+[ -w "$RIDGE_KMS" ] && [ "$(cat "$c/enabled")" = enabled ] || fail "Need a writable active HDMI console"
+grep -qx 640x480 "$c/modes" || fail "Monitor lacks 640x480"
+export RIDGE_KMS RIDGE_CONNECTOR
+echo "GPU $RIDGE_GPU   |   HDMI $RIDGE_KMS   |   640x480 available"
+
+if [ -z "${RIDGE_PCM:-}" ]; then
+ for f in /proc/asound/card*/id; do
+   [ -f "$f" ] || continue
+   case "$(cat "$f")" in *HDMI*|*hdmi*) RIDGE_PCM="plughw:CARD=$(cat "$f"),DEV=0"; break;; esac
+ done
+fi
+[ -n "${RIDGE_PCM:-}" ] || fail "Set RIDGE_PCM to the HDMI PCM shown by aplay -l"
+export RIDGE_PCM
+echo "Audio $RIDGE_PCM"
+export STRIP=1 DETAIL=${DETAIL:-36} RING=${RING:-8} LOD=1 COARSE=1
+case "$mode" in
+ check) exit 0;;
+ pad) ticks=216000; echo "Press Start + Select to exit";;
+ solo|rivals|weave) ticks=3600; export RIDGE_AUTO=1 RIDGE_SETUP=660
+ if [ "$mode" = weave ]; then export WEAVE=1; fi
+ if [ "$mode" = rivals ]; then export RIVALS=1; fi;;
+ *) fail "Usage: ./ridge-boost check|pad|solo|rivals|weave";;
+esac
+run=$(mktemp -d ./boost-XXXXXX)
+echo "Ridge60 Boost $mode | results in $root/$run"
+cd "$run"
+../bin/ridge-boost ../boost.so 480 "$ticks" cold
+awk 'NR>1{gap=$1-prev; if(gap<1)exit 2; extra+=gap-1} {prev=$1}
+ END {print NR,"flips,",extra+0,"extra refresh periods"; if(NR<1)exit 1}' sequence.txt

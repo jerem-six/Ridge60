@@ -1,0 +1,12 @@
+*.elf
+*.so
+*.bin
+*.raw
+*.log
+*.gz
+*.zip
+boost-*/
+Ridge60-Boost/
+.env
+*.key
+*.pem
