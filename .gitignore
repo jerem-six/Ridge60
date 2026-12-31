@@ -10,3 +10,12 @@ Ridge60-Boost/
 .env
 *.key
 *.pem
+__pycache__/
+Ridge60-console/
+trail-*/
+*.chd
+*.gdi
+*.cdi
+*.cue
+*.iso
+*.conf

@@ -1,6 +1,8 @@
-# Ridge60 • H618 console preview
+# Ridge60 v0.4.0
 
-Development branch for 0.4.0. For the published benchmark use [v0.3.0](https://github.com/jerem-six/Ridge60/releases/tag/v0.3.0).
+**Experimental Dreamcast console for the Allwinner H618 and Mali-G31.** Ridge60 pairs a game-specific Flycast build with a Linux launcher for native 640×480 HDMI. This version adds a game menu, selectable ALSA playback and gamepad reconnection. It includes source and measurements. Supply your own trusted game and build the core locally.
+
+For the original Orange Pi Zero 2W runs, pinned Flycast revision and rendering compromises, see [the build notes](BASE.md). Fog, edges and distant geometry can differ from stock Flycast. Use a separate installation for other titles.
 
 ## Play with a USB controller
 
@@ -11,7 +13,9 @@ On ARM64 Linux with the build prerequisites below, pass either a verified native
     ./ridge-console --check
     ./ridge-console
 
-Use a local terminal with a free HDMI console. Over SSH allocate a terminal with `ssh -t`. The menu appears in that terminal and the game appears on HDMI. The installer links the verified Ridgeline ELF if present. Keep that source directory available. Put other trusted games in `games/`. The menu lists ELF, CHD, GDI, CDI and CUE files. Keep companion tracks together. Only Ridgeline has been tested. The renderer is game-specific and other titles may fail or display incorrectly.
+For a fresh build, replace `/path/to/native-build` with the clean recursive Flycast checkout described in [BASE.md](BASE.md). The installer finishes with a hardware check. Connect HDMI and make sure your account can access the graphics devices before installing. The final check can fail after compilation if the display is unavailable.
+
+Use a local terminal with a free HDMI console. Over SSH allocate a terminal with `ssh -t`. The menu appears in that terminal and the game appears on HDMI. The installer links the verified Ridgeline ELF if present. Keep that source directory available. Otherwise copy your trusted Ridgeline ELF into `games/` before opening the menu. The menu lists ELF, CHD, GDI, CDI and CUE files. Keep companion tracks together. Only Ridgeline has been tested. Other titles may fail or display incorrectly.
 
 Use the D-pad to select a game vertically and audio horizontally. A launches and B closes the menu. Arrow keys, Enter and Q work in the menu. Gameplay requires a Linux evdev controller with BTN_SOUTH. Start + Select exits. Disconnecting clears held inputs and allows about 30 seconds to reconnect while the game continues. Each session starts fresh and closes after 216,000 ticks at most. Persistent saves are not implemented.
 
@@ -19,7 +23,20 @@ HDMI is the default when available. For line out use `./ridge-console --audio An
 
 ### Validation scope
 
-KICKPI K2B V2 on Debian 13 passed the installer reuse path, library discovery, synthetic gamepad navigation, reconnect and exit tests. The new runner completed a scripted three-truck HDMI drive at 100.0624% with 3,600 consecutive flips. This short test used a tight steering loop. Physical USB input, speaker playback, Bluetooth streaming, additional games, the fresh console build path and the Zero 2W remain unverified. Run `python3 -B test-console.py` on Linux for the fixture tests. The optional test-pad.cpp emits virtual controller events and is for an isolated test console only.
+On a KICKPI K2B V2 running Debian 13, both the existing-core installer and a clean offline ARM64 build completed. The console passed library discovery, synthetic gamepad navigation, reconnect and exit tests. Its scripted three-truck smoke test recorded 100.0624% guest speed and 3,600 consecutive flips in a tight steering loop.
+
+Physical gamepad input, Bluetooth playback through the interactive menu, other games and the v0.4.0 console on the Zero 2W remain unverified. Run `python3 -B test-console.py` on Linux for the fixture tests. The optional `test-pad.cpp` emits virtual controller events and is for an isolated test console only.
+
+### Separate Bluetooth trials
+
+These development runs used modified automated trail drivers with three CPU trucks and stereo BlueALSA playback on the K2B V2. The experimental drivers and private audio configuration are excluded from this release. The console and the original `trail30` launcher retain their tested code.
+
+| Trial | Guest speed | HDMI flips | Missed refreshes | Recovered underruns | Peak |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [108,000 ticks](evidence/bt30/report.json) | 99.3681% | 107,985 | 799 | 31 | 75.1 °C |
+| [14,400 ticks](evidence/bt4/report.json) | 99.7508% | 14,398 | 50 | 0 | 74.7 °C |
+
+The long drive stalled below the summit. The shorter test changed the core build, recovery policy and requested ALSA buffer from 60 to 160 ms. It inserted 427 silent audio frames (9.68 ms). Neither drive completed the climb or sustained 100% guest speed. Stream activity was observed without a listening test. Both runs restored 1920×1080. The measurements support offline analysis only.
 
 ## KICKPI K2B V2 trail test
 
@@ -45,10 +62,9 @@ The runner uses libretro to read Ridgeline-specific coordinates and drives the t
 
 ## Check the evidence on any machine with Python 3
 
-    sha256sum -c SOURCE.sha256
-    python3 score-trail30.py evidence
+    python3 verify.py
 
-The scorer regenerates evidence/minutes.csv from the run log, runner intervals and DRM flip sequence. The local output path was removed from the log. Minute intervals are rounded down to microseconds and include queue effects. Use the high-resolution final wall clock for the full average.
+The verifier checks the file manifest, replays the original scorer in a temporary directory, compares all 30 CSV rows and checks frame, timing and PCM counters against the saved traces. Bluetooth status sampling and device logs are excluded. Minute intervals are rounded down to microseconds and include queue effects. Use the high-resolution final wall clock for the full average.
 
 ## Run on the K2B
 

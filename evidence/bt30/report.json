@@ -1,0 +1,33 @@
+{
+  "ticks": 108000,
+  "wall_s": 1813.100196,
+  "guest_pct": 99.36806,
+  "slowest_min_pct": 97.773,
+  "flips": 107985,
+  "duplicates": 15,
+  "missed_refreshes": 799,
+  "worst_extra": 9,
+  "gap_events": 357,
+  "peak_C": 75.149,
+  "endpoints": [
+    0,
+    1
+  ],
+  "route_distance": 4606.7,
+  "longest_no_new_waypoint_s": 1280.15,
+  "pcm": {
+    "sent": 79456305,
+    "peak": 32768,
+    "xruns": 31,
+    "errors": 0,
+    "pending": 0,
+    "silence": 0,
+    "stretch": 0
+  },
+  "inserted_ms": 0.0,
+  "restored": "1920x1080",
+  "bt_active": 182,
+  "bt_samples": 183,
+  "cpu_min_mhz": 1512.0,
+  "gpu_max_mhz": 600.0
+}
